@@ -33,7 +33,7 @@ app = FastAPI(
 # Configuration CORS pour permettre les requêtes depuis le frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["https://yt-adawi1.vercel.app", "http://localhost:5173"],  # En production, spécifie les domaines autorisés
+    allow_origins=["https://yt-adawi1.vercel.app", "http://localhost:5173","*"],  # En production, spécifie les domaines autorisés
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, 
 from pydantic import BaseModel
 from typing import Optional
 import requests
-from urllib.parse import quote
+from urllib.parse import urlencode
 from bson import ObjectId
 
 from app.db.mongo import db
@@ -38,6 +38,28 @@ class PayGateCallback(BaseModel):
 
 router = APIRouter(tags=["paiements"], prefix="/paiements")
 
+
+def _build_paygate_payment_url(
+    token: str,
+    amount: int,
+    description: str,
+    identifier: str,
+    redirect_url: str,
+    phone_number: str,
+    network: str,
+) -> str:
+    params = {
+        "token": token,
+        "amount": amount,
+        "description": description,
+        "identifier": identifier,
+        "url": redirect_url,
+        "phone": phone_number,
+        "network": network,
+    }
+    return f"https://paygateglobal.com/v1/page?{urlencode(params)}"
+
+
 async def create_facture(data: FactureBase, user_id: str):
     """Créer une facture et initier le paiement PayGate"""
     tx_ref = str(uuid4())
@@ -47,33 +69,15 @@ async def create_facture(data: FactureBase, user_id: str):
     description = f"Paiement de {data.amount} FCFA"
 
     redirect_url = "http://localhost:5173/boutique"  # Corrigé avec le protocole https://
-    
-    
-    # Générer l'URL de paiement PayGate avec tous les paramètres requis
-    base_url = f"https://paygateglobal.com/v1/page?token={settings.API_KEY_PAYGATE}&amount={data.amount}&description={description}&identifier={identifier}&url={redirect_url}&phone={data.phone_number}&network={data.network}"
-    
-    # Ajouter les paramètres optionnels
-    params = []
-    if data.phone_number:
-        params.append(f"phone={data.phone_number}")
-    if data.network:
-        params.append(f"network={data.network}")
-    
- 
-    params.append(f"description={description}")
-    # URL de redirection après paiement (vers le frontend)
-   
-    params.append(f"url={quote(redirect_url)}")  # Utiliser 'url' au lieu de 'return_url' pour PayGate
-    
-    # Callback URL (backend)
-    # callback_url = "https://showroom-backend-2x3g.onrender.com/paiements/callback"
-    # params.append(f"callback_url={quote(callback_url)}")
-
-    # Construire l'URL finale
-    if params:
-        payment_url = f"{base_url}&{'&'.join(params)}"
-    else:
-        payment_url = base_url
+    payment_url = _build_paygate_payment_url(
+        token=settings.API_KEY_PAYGATE,
+        amount=data.amount,
+        description=description,
+        identifier=identifier,
+        redirect_url=redirect_url,
+        phone_number=data.phone_number,
+        network=data.network,
+    )
     
     # Créer la facture avec statut "en attente" et lien vers la commande
     facture_data = {
